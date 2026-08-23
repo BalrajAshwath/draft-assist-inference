@@ -73,7 +73,7 @@ Full reasoning in `docs/ASSUMPTIONS.md`; summarized here.
 "Response time" is ambiguous between time-to-first-token (relevant if
 Draft Assist streams) and full-completion time (relevant if it doesn't). I
 measured both rather than silently picking one: TTFT p95 (1.95s) meets
-your bar, full-completion p95 (7.03s) misses it by 3.5x. Whether Draft
+your bar, full-completion p95 (7.03s) misses it by 3.6x. Whether Draft
 Assist streams is now the single highest-leverage open question for you.
 
 I translated "100,000 seats, ~10% daily active, a few times each, mostly
@@ -178,7 +178,7 @@ completion tokens per request, 93.1% cache hit rate on the style guide):
 1. **Confirm with your engineering team whether Draft Assist's frontend
    streams the response token-by-token or waits for the full completion.**
    This is now the single highest-leverage open question -- it's the
-   difference between "comfortably under 2s" (TTFT) and "3.5x over" (full
+   difference between "comfortably under 2s" (TTFT) and "3.6x over" (full
    completion), and it costs nothing to check since it's your own code.
 2. **Verify `reasoning_effort="none"` (or equivalent) is set in your actual
    integration**, not just in this test harness. This is the one change
