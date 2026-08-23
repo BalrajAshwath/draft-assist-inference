@@ -47,56 +47,48 @@
 **Before the methodology, three things in your note I'd push back on:**
 
 - **"Average response time under two seconds" is the wrong commitment.**
-  My p50 total-completion latency (3.76s) and p95 (7.03s) tell very
-  different stories from the mean (4.08s) — and if you don't stream, the
-  mean itself is already over 2s. I'd recommend committing to "p95 TTFT
-  under 2 seconds, assuming a streaming UI" instead, which is both a
-  fairer commitment and one your engineers can actually build against.
-- **"If it's slow we just turn up the concurrency" is true here, but not
-  for the reason your CTO probably means.** Concurrency didn't cause any
-  degradation in my testing — but that's because at your real volume, the
-  platform was never close to being the bottleneck. Concurrency was never
-  going to fix the actual problem I found (empty drafts from
-  mis-configured reasoning), because that failure happens on *every*
-  single request regardless of load, including one at a time. "Turn up
-  the concurrency" is the right instinct for a throughput problem and the
-  wrong instinct for a configuration bug.
+  p50 (3.76s) and p95 (7.03s) tell very different stories from the mean
+  (4.08s) — and if you don't stream, the mean itself is already over 2s.
+  I'd commit to "p95 TTFT under 2 seconds, assuming a streaming UI"
+  instead — fairer, and something your engineers can build against.
+- **"If it's slow we just turn up the concurrency" is right about the
+  mechanism, but wouldn't have fixed the actual problem.** Concurrency
+  didn't degrade in my testing, because the platform was never close to
+  the bottleneck at your volume. But it also wouldn't have fixed the
+  empty-draft failure I found, because that happens on *every* request
+  regardless of load, including one at a time. Right instinct for a
+  throughput problem; wrong instinct for a configuration bug.
 - **The volume estimate ("100k seats, 10% DAU, a few times each") is a
-  reasonable planning number but not a measured one**, and neither is
-  mine (see ASSUMPTIONS.md #2 for how I turned it into a peak-load
-  estimate). It didn't end up mattering for this recommendation, because
-  at every concurrency level I tested — well past any plausible
-  Larkfield peak — the platform held up fine. I'd still get real
-  ticket-volume timeseries before treating that as settled, because my
-  test durations were short (seconds, not sustained minutes) and DO's
-  limit is a per-minute budget, which a longer soak test could still hit
-  even if a short burst doesn't.
+  reasonable planning number, not a measured one** — same for the
+  peak-load estimate I built from it (ASSUMPTIONS.md #2). It didn't end
+  up changing this recommendation, since the platform held up well past
+  any plausible peak. I'd still get real ticket-volume data before
+  treating that as settled: my tests were short bursts, and DO's limit is
+  a per-minute budget a longer soak could still hit.
 
 ## How I turned this into a measurable question
 
 Full reasoning in `docs/ASSUMPTIONS.md`; summarized here.
 
 "Response time" is ambiguous between time-to-first-token (relevant if
-Draft Assist streams) and full-completion time (relevant if it doesn't).
-I measured both rather than silently picking one, and it turned out to
-matter enormously: TTFT p95 (1.95s) meets your bar, full-completion p95
-(7.03s) misses it by 3.5x. Whether Draft Assist streams is now the single
-highest-leverage open question I have for you.
+Draft Assist streams) and full-completion time (relevant if it doesn't). I
+measured both rather than silently picking one: TTFT p95 (1.95s) meets
+your bar, full-completion p95 (7.03s) misses it by 3.5x. Whether Draft
+Assist streams is now the single highest-leverage open question for you.
 
 I translated "100,000 seats, ~10% daily active, a few times each, mostly
 business hours, heaviest Monday mornings" into a peak-load estimate of
-roughly 3.65 req/s sustained at the sharpest point of a Monday morning
-(ASSUMPTIONS.md #2). I then tested concurrency well past that -- up to 120
-simultaneous requests, ~12.5 req/s achieved -- specifically so the answer
-to "what happens when we double" wouldn't be extrapolated from a test that
-only grazed realistic load.
+roughly 3.65 req/s at the sharpest point of a Monday morning
+(ASSUMPTIONS.md #2), then tested concurrency well past that -- up to 120
+simultaneous requests, ~12.5 req/s achieved -- so "what happens when we
+double" wouldn't rest on a test that only grazed realistic load.
 
 The request payload (ticket thread + tone-and-style guide) is synthetic --
-Larkfield doesn't have real production traffic to draw on. I built threads
-in three length categories and three output-length targets rather than one
-fixed size, so the latency numbers reflect real spread rather than a best
-case. The style guide is static and sent on every call, which is a direct
-fit for DigitalOcean's prompt caching -- tested explicitly, not assumed.
+Larkfield doesn't have real production traffic to draw on. I built three
+input-length and three output-length categories rather than one fixed
+size, so latency reflects real spread rather than a best case. The style
+guide is static and sent on every call, a direct fit for DigitalOcean's
+prompt caching -- tested explicitly, not assumed.
 
 The most consequential finding wasn't in scope of any of the above framing
 questions: whether the model would return usable output at all, under a
@@ -137,16 +129,14 @@ n=60 synthetic requests:**
 | 80 | 10.39 | 0% | 5.08s | 6.28s |
 | 120 | 12.53 | 0% | 4.33s | 5.46s |
 
-Latency does not degrade meaningfully with concurrency across this entire
-range -- p50 stays inside roughly 2.6-5.1s and p95 inside 3.3-6.3s all the
-way to 120 concurrent requests, well past your estimated real peak (~3.65
-req/s). There is no cliff, and no 429s, even at throughput (~12.5 req/s)
-above the documented "10 req/s" Tier 4 figure, because that figure is a
-600-requests-*per-minute* rolling budget rather than an instantaneous cap.
-**This directly confirms your CTO's instinct that concurrency is not the
-constraint** -- but it doesn't rescue "just turn up the concurrency" as a
-fix for the reasoning-token failure mode above, because that failure
-happens per-request, independent of load.
+Latency does not degrade meaningfully with concurrency -- p50 stays inside
+roughly 2.6-5.1s and p95 inside 3.3-6.3s all the way to 120 concurrent
+requests, well past your estimated real peak (~3.65 req/s). No cliff, no
+429s, even above the documented "10 req/s" Tier 4 figure, because that
+figure is a 600-req-*per-minute* rolling budget, not an instantaneous cap.
+**This confirms your CTO's instinct that concurrency isn't the
+constraint** -- but it wouldn't have fixed the reasoning-token failure
+above, which happens per-request, independent of load.
 
 **Cost**, from measured token usage (mean 1,089 prompt tokens / 108
 completion tokens per request, 93.1% cache hit rate on the style guide):
@@ -160,35 +150,28 @@ completion tokens per request, 93.1% cache hit rate on the style guide):
 ## Where my confidence is weak
 
 - **Synthetic workload representativeness.** Real Larkfield tickets could
-  run longer, shorter, or in a different length distribution than what I
-  generated, which would shift both latency and cost, and specifically the
-  completion-token count (currently averaging only 108 tokens -- a genuinely
-  long "full email" reply would cost and take proportionally more). I'd
-  want a real sample of ticket threads before finalizing this number.
+  run longer, shorter, or differently-distributed than what I generated,
+  shifting both latency and cost -- especially completion length (mean
+  108 tokens here; a genuinely long "full email" costs more). I'd want a
+  real sample of ticket threads before finalizing this number.
 - **Peak concentration assumption.** My Monday-morning peak estimate
-  (ASSUMPTIONS.md #2) is a stated guess, not a measurement. It didn't end
-  up mattering for this recommendation because throughput headroom is
-  large, but if Larkfield's real peak is far sharper than assumed, that
-  headroom shrinks.
-- **Short bursts, not a sustained soak.** My concurrency tests were bursts
-  of a few seconds each -- enough to show no *instantaneous* cliff, but not
-  enough to fully characterize the per-minute rolling limit at sustained
-  high load (e.g., 10+ minutes of real Monday-morning traffic). That's the
-  gap between "didn't error in a 6-second burst" and "won't error over a
-  sustained peak."
+  (ASSUMPTIONS.md #2) is a stated guess, not a measurement. It didn't
+  change this recommendation given the large throughput headroom found,
+  but a sharper real peak would shrink that headroom.
+- **Short bursts, not a sustained soak.** My concurrency tests ran a few
+  seconds each -- enough to rule out an *instantaneous* cliff, not enough
+  to fully characterize the per-minute rolling limit under 10+ minutes of
+  sustained real peak traffic.
 - **60-113 requests per condition is a modest sample for tail
-  percentiles.** p99 in particular is noisy at this size -- I'd want a
-  longer soak (hundreds to low thousands of requests) before treating p99
-  as a hard number rather than a directional signal.
-- **This was measured once, on 23 August 2026, from one location.**
-  Inference latency on shared infrastructure can vary by time of day and
-  platform load; I didn't repeat this across multiple days or during
-  Larkfield's actual peak hours.
-- **I did not test the *default* config's concurrency behavior** -- only
-  its single-request failure mode (12/12 empty). It's possible (though I'd
-  guess unlikely) that behavior differs under load; I didn't spend budget
-  chasing that since the fix (`reasoning_effort="none"`) makes it moot for
-  any real deployment.
+  percentiles.** p99 especially is noisy at this size; I'd want hundreds
+  to low-thousands of requests before treating it as a hard number.
+- **Measured once, on 23 August 2026, from one location.** Shared-infra
+  inference latency can vary by time of day; I didn't repeat this across
+  days or during Larkfield's actual peak hours.
+- **I didn't test the *default* config's behavior under concurrency** --
+  only its single-request failure mode (12/12 empty). The fix
+  (`reasoning_effort="none"`) makes this moot for any real deployment, so
+  I didn't spend budget chasing it further.
 
 ## What I'd do between now and October 14
 

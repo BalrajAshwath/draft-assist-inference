@@ -42,8 +42,9 @@ mostly business hours, heaviest Monday mornings.
 
 Stated assumptions (each is a place I picked a number where Marcus didn't give one):
 
-- **"A few times each" → 3 requests/user/day** (central estimate; I test 1 and 6
-  as bounds in the workload generator so the range is visible, not hidden).
+- **"A few times each" → 3 requests/user/day** (central estimate; "a few"
+  could reasonably mean anywhere from 1 to 6, and I don't have data to pin
+  it tighter — flagged here rather than hidden behind a single number).
 - **10,000 DAU × 3 = 30,000 requests/day**, all synthetic in this exercise.
 - **"Business hours" → 9 hours/day, 5 days/week.** Uniform spread would be
   30,000 / 9h / 3600s ≈ 0.9 req/s average — but that number is close to useless
@@ -54,16 +55,17 @@ Stated assumptions (each is a place I picked a number where Marcus didn't give o
   volume lands in a 2-hour opening window. That's a real assumption, not a
   measurement — it's not in Marcus's note, and Larkfield's actual support-ticket
   seasonality could easily be sharper or flatter than this. I'm stating it because
-  the peak-to-average ratio it implies (~9x average, worked below) is the number
-  that actually determines whether "turn up the concurrency" is even physically
-  possible under DigitalOcean's rate limits.
+  the peak-to-average ratio it implies is the number that actually determines
+  whether DigitalOcean's rate limits are ever in play at all.
   - Monday volume: 30,000/day × 7 days/week × 0.25 ÷ 1 day = 52,500 req on Monday
     (using 7-day week total = 30,000×7 = 210,000; Monday = 25% = 52,500).
-  - Half of that (26,250 req) in a 2-hour window = 3.65 req/s sustained, with
-    plausible burstiness pushing instantaneous peaks higher — I test up to ~10
-    concurrent requests, which is where DigitalOcean's Tier 4 rate limit
-    (600 requests/minute = 10 req/s) becomes the binding constraint rather than
-    model latency.
+  - Half of that (26,250 req) in a 2-hour window = 3.65 req/s sustained — about
+    10.5x the 24-hour uniform average (0.35 req/s), or ~3.9x the 9-hour
+    business-day average (0.93 req/s). I originally planned to test concurrency
+    only up to where this peak estimate would meet DigitalOcean's Tier 4 rate
+    limit (~10 req/s); once real API access was available I tested well past
+    that instead (up to 120 concurrent, ~12.5 req/s achieved) so the ceiling
+    claim would be measured, not inferred from the estimate alone — see #6.
 - **This estimate is soft.** I'd want real ticket-volume timeseries from Larkfield's
   existing support tooling before committing a number to Marcus's CTO. That's in
   the "what I'd do before Oct 14" section of the recommendation.

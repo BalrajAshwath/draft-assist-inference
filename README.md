@@ -105,7 +105,6 @@ docs/
                              plus the two empirical findings (reasoning-token
                              failure, rolling rate-limit window)
   RECOMMENDATION.md      -- the actual deliverable, written for Marcus
-  REVIEW_PREP.md         -- private prep notes for the review session (not for submission)
 workload/
   style_guide.py         -- synthetic tone-and-style guide (sent with every request)
   generate_workload.py   -- builds workload_v1.jsonl (60 synthetic ticket threads)
