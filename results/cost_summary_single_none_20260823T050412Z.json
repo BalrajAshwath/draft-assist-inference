@@ -1,0 +1,15 @@
+{
+  "source_file": "../results/single_none_20260823T050412Z.jsonl",
+  "n_requests_costed": 60,
+  "mean_prompt_tokens": 1088.85,
+  "mean_completion_tokens": 107.53333333333333,
+  "cache_hit_rate": 0.9306454822366105,
+  "mean_cost_per_request_usd": 0.0006944075,
+  "median_cost_per_request_usd": 0.000662735,
+  "assumed_requests_per_day": 30000,
+  "assumed_days_per_month": 30.0,
+  "monthly_cost_1x_usd": 624.96675,
+  "monthly_cost_2x_usd": 1249.9335,
+  "budget_usd": 4000.0,
+  "monthly_cost_1x_no_caching_usd": 1318.08675
+}
